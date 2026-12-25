@@ -19,7 +19,7 @@ echo "timer status:"
 systemctl --user list-timers omarchy-homelab-backup.timer --no-pager
 
 # Without this the timer dies at logout and never fires.
-if ! loginctl show-user "$USER" 2>/dev/null | grep -q '^Linger=yes'; then
+if ! grep -q '^Linger=yes' < <(loginctl show-user "$USER" 2>/dev/null); then
   echo
   echo "NOTE: lingering is off, so the timer stops when you log out."
   echo "Enable it with:  sudo loginctl enable-linger $USER"

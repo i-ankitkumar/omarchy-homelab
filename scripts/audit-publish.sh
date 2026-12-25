@@ -7,7 +7,7 @@
 # check reports "clean" while leaking. A silent pass is worse than no check.
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 fail=0
 note() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fail=$((fail+1)); }
@@ -31,7 +31,7 @@ for label in "${!PATTERNS[@]}"; do
   pat="${PATTERNS[$label]}"
   hits=""
   for f in "${FILES[@]}"; do
-    if git show ":$f" 2>/dev/null | grep -qE "$pat"; then
+    if grep -qE "$pat" < <(git show ":$f" 2>/dev/null); then
       hits="$hits $f"
     fi
   done
@@ -69,7 +69,7 @@ fi
 echo "== secrets must never be staged =="
 for f in "${FILES[@]}"; do
   case "$f" in
-    *.env|*.pem|*.key|*.crt|*.p12|*/.env)
+    *.pem|*.key|*.crt|*.p12|*.env)
       # .env.example is the only env file that may be committed.
       if [ "$f" != ".env.example" ] && [[ "$f" != *.example ]]; then
         note "secret-shaped file staged: $f"
@@ -82,7 +82,7 @@ done
 echo "== gitleaks =="
 GL="${GITLEAKS:-$(command -v gitleaks || echo "$HOME/.hermes/cache/scratch/gitleaks")}"
 if [ -x "$GL" ]; then
-  if "$GL" dir . --no-banner --redact 2>&1 | grep -q 'no leaks found'; then
+  if grep -q 'no leaks found' < <("$GL" dir . --no-banner --redact 2>&1); then
     ok "gitleaks clean"
   else
     note "gitleaks reported findings"

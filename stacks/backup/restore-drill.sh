@@ -115,7 +115,7 @@ else
     [ "${drill_n:-0}" -gt 0 ] || { echo "        RESTORE PRODUCED NOTHING" >&2; failures=$((failures+1)); continue; }
 
     # Compare against the live container of the same name, never the drill.
-    if docker ps --format '{{.Names}}' | grep -qx "$src_name"; then
+    if grep -qx "$src_name" < <(docker ps --format '{{.Names}}'); then
       lu="$(docker exec "$src_name" printenv POSTGRES_USER 2>/dev/null || echo postgres)"
       live_n="$(docker exec "$src_name" psql -U "$lu" -Atc \
         "select count(*) from pg_database where datistemplate=false" 2>/dev/null || echo '?')"

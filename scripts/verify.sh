@@ -7,7 +7,7 @@
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$REPO_DIR"
+cd "$REPO_DIR" || exit 1
 
 pass=0; fail=0
 ok()   { printf '  \033[32mPASS\033[0m %s\n' "$1"; pass=$((pass+1)); }
@@ -31,7 +31,6 @@ fi
 
 echo "== compose files =="
 for f in stacks/*/docker-compose.yml; do
-  d="$(dirname "$f")"
   if docker compose -f "$f" --env-file .env config -q >/dev/null 2>&1; then
     ok "valid: $f"
   else
@@ -58,7 +57,7 @@ fi
 
 echo "== alerting =="
 for c in alert-alertmanager alert-blackbox alert-relay; do
-  if docker ps --format '{{.Names}}' | grep -qx "$c"; then ok "$c running"; else bad "$c not running"; fi
+  if grep -qx "$c" < <(docker ps --format '{{.Names}}'); then ok "$c running"; else bad "$c not running"; fi
 done
 PROM="${PROMETHEUS_URL:-http://127.0.0.1:9095}"
 if rules="$(curl -s --max-time 8 "$PROM/api/v1/rules" 2>/dev/null)"; then
@@ -100,7 +99,7 @@ if [ -n "$TSIP" ] && [ "$TSIP" != "100.x.y.z" ]; then
   # pre-existing listener.
   lan_bound=""
   for p in 80 443 3002 9093 9099 9115; do
-    if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "^0\.0\.0\.0:${p}\$"; then
+    if grep -qE "^0\.0\.0\.0:${p}\$" < <(ss -ltn 2>/dev/null | awk '{print $4}'); then
       lan_bound="$lan_bound $p"
     fi
   done

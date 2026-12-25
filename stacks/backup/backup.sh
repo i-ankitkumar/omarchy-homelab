@@ -64,7 +64,7 @@ echo "==> 2/5 dumping databases"
 # digest-pinned reference (postgres:16@sha256:...), which would silently
 # produce a backup with no databases in it.
 found_db=0
-while IFS='|' read -r name image; do
+while IFS='|' read -r name _image; do
   [ -n "${name:-}" ] || continue
   found_db=1
   user="$(docker exec "$name" printenv POSTGRES_USER 2>/dev/null || echo postgres)"
