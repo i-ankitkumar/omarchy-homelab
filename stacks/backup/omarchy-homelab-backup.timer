@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly Omarchy homelab backup
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+# Run on boot if the machine was off at 03:17. Without this a laptop that
+# sleeps overnight would silently never back up.
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

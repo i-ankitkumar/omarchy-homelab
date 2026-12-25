@@ -1,0 +1,92 @@
+name: alerting
+
+# Alertmanager + blackbox exporter + a webhook relay.
+#
+# Prometheus already collected metrics on this box but had no rules, so it
+# raised nothing. This stack adds the missing half: rules that fire, a route
+# that groups them, and a relay that turns a webhook into a Telegram message.
+#
+# NETWORKING, learned the hard way on a real box:
+#
+#   * This host runs ufw, which blocks container -> host traffic. A probe
+#     running in a bridge network therefore cannot reach 127.0.0.1 services
+#     or the tailnet address, and a host-network probe cannot be scraped by
+#     Prometheus at all. Both designs silently produce zero working probes.
+#
+#   * What does work: put blackbox on the SAME Docker network as the services
+#     and probe them by container name. Verified against every service below.
+#
+# So blackbox joins the existing `observability_obs` network as an external
+# network, and every probe target is a container name on that network.
+#
+# Nothing here publishes a port to the LAN. The relay is the only process
+# that talks to the outside world, and only outbound.
+
+networks:
+  # The stack's own network, for alertmanager -> relay.
+  alerting:
+    driver: bridge
+  # Must already exist (created by the observability stack). This is what
+  # lets blackbox reach the services it probes.
+  observability_obs:
+    external: true
+
+services:
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alert-alertmanager
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    networks: [alerting, observability_obs]
+    ports: ["127.0.0.1:9093:9093"]
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: alert-blackbox
+    restart: unless-stopped
+    # --config.file must be passed explicitly. Supplying any flag replaces the
+    # image's default CMD, and blackbox then exits looking for ./blackbox.yml.
+    command:
+      - --config.file=/etc/blackbox/config.yml
+    volumes:
+      - ./blackbox/config.yml:/etc/blackbox/config.yml:ro
+    networks: [alerting, observability_obs]
+    # Not published: Prometheus reaches it by container name on the shared
+    # network, so it never needs a host port.
+    expose: ["9115"]
+
+  # Alertmanager speaks webhook; Telegram speaks its own HTTP API. This
+  # relay bridges them. It holds the bot token, so it is the only service
+  # that needs a secret, and it never listens outside loopback.
+  relay:
+    image: python:3.12-alpine
+    container_name: alert-relay
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python3", "-u", "/app/relay.py"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      RELAY_PORT: "9099"
+      # Default 1: accept and log webhooks without calling Telegram, so the
+      # whole chain is verifiable before a bot token exists.
+      RELAY_DRY_RUN: ${RELAY_DRY_RUN:-1}
+    volumes:
+      - ./relay/relay.py:/app/relay.py:ro
+    networks: [alerting]
+    ports: ["127.0.0.1:9099:9099"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9099/healthz',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  alertmanager-data:

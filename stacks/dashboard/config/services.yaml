@@ -1,0 +1,37 @@
+# Every service this box publishes on the tailnet.
+#
+# Only static links are used: no API keys, no docker socket, nothing that
+# needs a secret in a config file. If a widget needs credentials, it does not
+# belong in a public repo.
+
+- Infrastructure:
+    - Alertmanager:
+        href: http://127.0.0.1:9093
+        description: Alert routing and silences
+        # Reachable from the host only; published names are listed below.
+        siteMonitor: false
+    - Caddy:
+        href: http://omarchy.omarchy.lan
+        description: Reverse proxy for every .lan name
+    - CoreDNS:
+        href: http://omarchy.omarchy.lan
+        description: Authoritative for omarchy.lan over split DNS
+
+- Observability:
+    - Grafana:
+        href: http://grafana.omarchy.lan
+        description: Metrics, logs and traces in one pane
+    - Prometheus:
+        href: http://127.0.0.1:9095
+        description: Metrics store and alert rules
+    - Loki:
+        href: http://127.0.0.1:3101
+        description: Container and journald logs
+
+- Apps:
+    - Hermes:
+        href: http://hermes.omarchy.lan
+        description: Agent dashboard
+    - Rakazo:
+        href: http://rakazo.omarchy.lan
+        description: Rakazo web UI

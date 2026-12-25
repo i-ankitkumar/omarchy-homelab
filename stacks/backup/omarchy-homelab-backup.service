@@ -1,0 +1,11 @@
+[Unit]
+Description=Omarchy homelab backup (restic)
+Documentation=file://%h/omarchy-homelab/docs/backups.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/omarchy-homelab
+ExecStart=%h/omarchy-homelab/stacks/backup/backup.sh
+# restic runs through Docker, so a failed daemon must not look like a
+# successful "nothing to back up" run.
+ExecStartPre=/usr/bin/docker info

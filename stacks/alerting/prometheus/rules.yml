@@ -1,0 +1,137 @@
+groups:
+
+  # ---- host ----------------------------------------------------------------
+  # node-exporter runs on the host, so these cover the machine itself.
+  - name: host
+    rules:
+
+      - alert: HostDiskSpaceLow
+        # node_exporter reports every mountpoint of the same btrfs pool, so
+        # the same underlying disk would otherwise fire up to four alerts.
+        # Aggregating by device collapses that into one.
+        expr: |
+          max by (device) (
+            node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|efivarfs|overlay"}
+            /
+            node_filesystem_size_bytes{fstype!~"tmpfs|ramfs|efivarfs|overlay"}
+          ) < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk {{ $labels.device }} is {{ $value | humanizePercentage }} full"
+          description: "Less than 15% free on {{ $labels.device }}. Backups and container logs will start failing soon."
+
+      - alert: HostDiskSpaceCritical
+        expr: |
+          max by (device) (
+            node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|efivarfs|overlay"}
+            /
+            node_filesystem_size_bytes{fstype!~"tmpfs|ramfs|efivarfs|overlay"}
+          ) < 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk {{ $labels.device }} is nearly full"
+          description: "Under 5% free. Writes are at risk of failing."
+
+      - alert: HostMemoryLow
+        # MemAvailable, not MemFree: free memory on Linux is nearly always
+        # low because the page cache uses it, and that is not a problem.
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Available memory is {{ $value | humanizePercentage }}"
+          description: "Under 10% available. The box has zram and a swapfile, so expect swapping and slow containers."
+
+      - alert: HostMemoryCritical
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Available memory critically low ({{ $value | humanizePercentage }})"
+          description: "Under 5% available. The OOM killer is likely to start reaping containers."
+
+      - alert: HostLoadHigh
+        # 4 cores on this box, so a load of 4 means fully saturated.
+        expr: node_load1 > 4
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Load average is {{ $value }}"
+          description: "Above the core count for 15 minutes."
+
+      - alert: HostRebooted
+        # changes() is a function, so the range vector goes inside it and the
+        # comparison applies to the result.
+        expr: changes(node_boot_time_seconds[15m]) > 0
+        for: 1m
+        labels:
+          severity: info
+        annotations:
+          summary: "Host rebooted"
+          description: "node_boot_time_seconds changed, so the machine restarted. Expected after a kernel update, otherwise investigate."
+
+      - alert: HostMetricsMissing
+        # If node-exporter stops reporting, every host alert above goes
+        # silently quiet. This is the guard against that.
+        expr: absent(node_time_seconds)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "node-exporter metrics are missing"
+          description: "No host metrics for 10 minutes. Host alerts cannot fire until this is fixed."
+
+  # ---- scrape targets ------------------------------------------------------
+  - name: scrape-targets
+    rules:
+
+      - alert: ScrapeTargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} ({{ $labels.job }})."
+
+  # ---- service probes ------------------------------------------------------
+  # Targets are container names on the observability_obs network, which is
+  # the only path a probe can actually reach on a ufw-protected host.
+  - name: service-probes
+    rules:
+
+      - alert: ServiceProbeFailing
+        expr: probe_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Probe failing for {{ $labels.service }}"
+          description: "blackbox could not get a healthy response from {{ $labels.target }} ({{ $labels.service }})."
+
+      - alert: ServiceProbeSlow
+        expr: probe_http_duration_seconds > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Probe for {{ $labels.service }} is slow"
+          description: "Response took {{ $value }}s, above the 5s threshold."
+
+      - alert: ServiceProbeMissing
+        # Catches a probe target that was deleted from the scrape config:
+        # the series disappears and every probe alert goes quiet.
+        expr: absent(probe_success)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No probe results at all"
+          description: "blackbox exporter is not producing probe_success series. Check the alerting stack."

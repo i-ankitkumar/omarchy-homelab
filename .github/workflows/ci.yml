@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Report only: this repo is public and a red build on a false
+          # positive is noise, but a leaked key is not recoverable.
+          GITLEAKS_ENABLE_COMMENTS: "0"
+
+  compose:
+    name: compose + shell checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: shell syntax
+        run: |
+          set -euo pipefail
+          for f in scripts/*.sh stacks/*/*.sh; do
+            [ -f "$f" ] || continue
+            bash -n "$f"
+            echo "OK $f"
+          done
+
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          # -S warning: style nits are not worth failing a build over,
+          # but anything that can break at runtime is.
+          shellcheck -S warning scripts/*.sh stacks/*/*.sh
+
+      - name: compose config
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          # The example ships a placeholder tailnet IP; compose only needs
+          # the variables to be non-empty.
+          for f in stacks/*/docker-compose.yml; do
+            docker compose -f "$f" --env-file .env config -q
+            echo "OK $f"
+          done
+
+  rules:
+    name: prometheus rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: promtool check
+        run: |
+          docker run --rm \
+            -v "$PWD/stacks/alerting/prometheus:/p:ro" \
+            --entrypoint promtool prom/prometheus:v2.54.1 \
+            check rules /p/rules.yml
+      - name: amtool check
+        run: |
+          docker run --rm \
+            -v "$PWD/stacks/alerting/alertmanager:/a:ro" \
+            --entrypoint amtool prom/alertmanager:v0.27.0 \
+            check-config /a/alertmanager.yml

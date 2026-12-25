@@ -1,0 +1,5 @@
+# Widgets need either an API key or the docker socket, so this file is
+# deliberately empty of both. Homepage renders fine with no widgets at all,
+# and a public repo should not carry per-host credentials to make a clock
+# appear. Add your own locally if you want them; .env and config/logs are
+# already gitignored.

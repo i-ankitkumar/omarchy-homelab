@@ -1,0 +1,14 @@
+- Search:
+    - DuckDuckGo:
+        - abbr: DDG
+          href: https://duckduckgo.com
+- Docs:
+    - Homepage:
+        - abbr: HP
+          href: https://gethomepage.dev
+    - Prometheus rules:
+        - abbr: PR
+          href: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
+    - restic:
+        - abbr: RS
+          href: https://restic.readthedocs.io

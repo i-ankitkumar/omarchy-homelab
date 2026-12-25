@@ -1,0 +1,25 @@
+modules:
+  # Only 2xx/3xx count as up. Deliberately narrow: a 404 from a health
+  # endpoint means the service is broken, and treating it as "up" would
+  # hide the outage this check exists to catch.
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: [200]
+      follow_redirects: false
+      preferred_ip_protocol: ip4
+
+  # For endpoints that answer 401/403 when unauthenticated. A 401 still
+  # proves the process is alive and serving, which is what this checks.
+  http_auth:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: [200, 401, 403]
+      follow_redirects: false
+      preferred_ip_protocol: ip4
+
+  tcp_connect:
+    prober: tcp
+    timeout: 5s

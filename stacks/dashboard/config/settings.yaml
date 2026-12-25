@@ -1,0 +1,31 @@
+# Homepage layout and behaviour.
+# Docs: https://gethomepage.dev/config/settings/
+
+title: omarchy homelab
+description: Everything running on this box, behind one page.
+
+headerStyle: clean
+layout:
+  Infrastructure:
+    style: row
+    columns: 3
+  Observability:
+    style: row
+    columns: 3
+  Apps:
+    style: row
+    columns: 2
+
+# No theme is pinned: a dark page on a dark desktop is the sane default here,
+# and Homepage follows prefers-color-scheme when no theme is forced.
+theme: dark
+color: slate
+
+hideVersion: true
+disableCollapse: false
+useEqualHeights: true
+
+# Never show the "add a service" hint to anyone who opens this.
+showSettings: false
+providers:
+  openweathermap: {}

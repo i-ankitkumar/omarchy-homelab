@@ -1,0 +1,43 @@
+name: dashboard
+
+# Homepage: one page with a link to every service, so the names do not have
+# to be remembered. Purely a convenience layer, nothing depends on it.
+#
+# It binds to loopback only and is published to the tailnet by Caddy as
+# home.omarchy.lan (see docs/tailnet-publishing.md).
+#
+# HOMEPAGE_ALLOWED_HOSTS is set for forward compatibility only. Verified on
+# 2026-12-25 that neither the v0.9.13 nor the v0.10.1 image validates the Host
+# header at all: server.js contains no host check and every Host value
+# returns 200, including a bogus one. So this variable is currently a no-op
+# and must not be relied on as a control. The real protection is that the
+# container binds 127.0.0.1 and Caddy binds the tailnet address, so nothing
+# outside WireGuard can reach the page in the first place. Re-test if you
+# bump the image.
+
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v0.9.13
+    container_name: dash-homepage
+    restart: unless-stopped
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_ALLOWED_HOSTS:?set HOMEPAGE_ALLOWED_HOSTS in .env}
+      # No docker socket is mounted on purpose: the container widgets need it,
+      # but mounting it hands a dashboard read access to the whole Docker API,
+      # which is effectively root on the host. Static links are enough here.
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      - ./config:/app/config
+    networks: [dashboard]
+    ports: ["127.0.0.1:3002:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  dashboard:
+    driver: bridge

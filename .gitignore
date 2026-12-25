@@ -1,0 +1,50 @@
+# ---- secrets: never commit a real value, only *.example -------------------
+.env
+.env.*
+!.env.example
+*.env
+!**/.env.example
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+*_rsa
+*_ed25519
+
+# ---- restic / backup runtime --------------------------------------------
+repo/
+*.restic
+restic-password
+backup-tmp/
+
+# ---- per-stack runtime state --------------------------------------------
+stacks/*/data/
+stacks/*/logs/
+stacks/dashboard/config/logs/
+# Homepage writes these two into the mounted config dir on first boot. They
+# are commented-out samples, and regenerating them is harmless.
+stacks/dashboard/config/docker.yaml
+stacks/dashboard/config/kubernetes.yaml
+*.db
+*.sqlite
+*.sqlite3
+
+# ---- tailscale / TLS material -------------------------------------------
+tailnet-certs/
+tls/
+*.crt
+*.csr
+!docs/**/*.crt.example
+
+# ---- OS / editor noise ---------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.direnv/
